@@ -102,7 +102,7 @@ final class AssistanceWorkflowTest extends TestCase
         $this->assertSame(0, Assistance::count());
     }
 
-    public function test_member_repaying_a_credit_cannot_request_an_assistance(): void
+    public function test_member_repaying_a_credit_can_still_request_an_assistance(): void
     {
         Credit::create([
             'membre_id' => $this->membre->id,
@@ -124,7 +124,7 @@ final class AssistanceWorkflowTest extends TestCase
             'type_assistance_id' => $this->type->id,
             'montant' => 100000,
             'document_justificatif' => UploadedFile::fake()->create('acte.pdf', 20, 'application/pdf'),
-        ], ['Accept' => 'application/json'])->assertForbidden();
+        ], ['Accept' => 'application/json'])->assertSuccessful();
     }
 
     public function test_request_without_any_gestionnaire_does_not_crash(): void

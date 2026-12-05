@@ -57,7 +57,16 @@ class MembreController extends Controller
             }
         }
 
-        if ($request->has('sort_field') && $request->sort_field) {
+        // Filtre exact sur le statut ("actif" ne doit pas correspondre à "inactif").
+        if ($request->filled('statut') && in_array($request->statut, ['actif', 'inactif', 'suspendu'], true)) {
+            $query->where('membres.statut', $request->statut);
+        }
+
+        if (! ($request->has('sort_field') && $request->sort_field)) {
+            // Par défaut : les derniers membres ajoutés en premier.
+            $direction = strtolower((string) $request->sort_order) === 'asc' ? 'asc' : 'desc';
+            $query->orderBy('membres.id', $direction);
+        } else {
             if ($request->sort_field === 'full_name') {
                 $query->orderByRaw("CONCAT(nom, ' ', prenom) " . ($request->sort_order ?? 'asc'));
             } else if ($request->sort_field === 'categorie.description') {

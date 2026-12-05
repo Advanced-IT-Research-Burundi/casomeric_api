@@ -13,7 +13,6 @@ use App\Mail\DemandeApprobationAssistance;
 use App\Mail\RefuserAssistance;
 use App\Models\Assistance;
 use App\Models\Cotisation;
-use App\Models\Credit;
 use App\Models\Membre;
 use App\Models\Notification;
 use App\Models\TypeAssistance;
@@ -494,25 +493,20 @@ class AssistanceController extends Controller
         return null;
     }
 
-    /** No assistance while contributions are irregular or a credit is still being repaid. */
+    /**
+     * No assistance while contributions are irregular.
+     * An assistance request is independent from credits: a member still
+     * repaying a credit may request one.
+     */
     private function checkEligibility(Membre $membre)
     {
         $hasIrregularCotisations = Cotisation::where('membre_id', $membre->id)
             ->whereIn('statut', ['en_attente', 'en_retard'])
             ->exists();
 
-        // A credit being repaid is "approuve" (or "en_cours" with an approval date in older data).
-        $hasUnpaidCredits = Credit::where('membre_id', $membre->id)
-            ->where('montant_restant', '>', 0)
-            ->where(function ($q) {
-                $q->where('statut', 'approuve')
-                    ->orWhere(fn ($q) => $q->where('statut', 'en_cours')->whereNotNull('date_approbation'));
-            })
-            ->exists();
-
-        if ($hasIrregularCotisations || $hasUnpaidCredits) {
+        if ($hasIrregularCotisations) {
             return sendError(
-                "Impossible de demander une assistance tant qu'il y a des cotisations irrégulières ou un crédit en cours de remboursement.",
+                "Impossible de demander une assistance tant qu'il y a des cotisations irrégulières.",
                 [],
                 Response::HTTP_FORBIDDEN
             );
