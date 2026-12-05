@@ -56,8 +56,8 @@ class CotisationController extends Controller
             });
         }
 
-        $cotisations = $query->where('type', 'COTISATION')
-                            ->orWhere('type', 'REMBOURSEMENT_MANUEL')
+        // Grouped, otherwise the OR would bypass the search above.
+        $cotisations = $query->whereIn('type', ['COTISATION', 'REMBOURSEMENT_MANUEL'])
                              ->latest()
                              ->paginate($perPage, ['*'], 'page', $page);
 
@@ -164,6 +164,10 @@ for ($i=0; $i < count($membres); $i++) {
             $query->where(function ($q) use ($search) {
                 $q->where('reference_paiement', 'like', "%{$search}%")
                     ->orWhere('membre_id', 'like', "%{$search}%")
+                    // Imported cotisations may have no member yet: search the file's name and matricule too.
+                    ->orWhere('matricule', 'like', "%{$search}%")
+                    ->orWhere('nom', 'like', "%{$search}%")
+                    ->orWhere('prenom', 'like', "%{$search}%")
                     ->orWhereHas('membre', function ($query) use ($search) {
                         $query->where('matricule', 'like', "%{$search}%")
                             ->orWhere('nom', 'like', "%{$search}%")
@@ -200,6 +204,11 @@ for ($i=0; $i < count($membres); $i++) {
             $query->where('montant', '<=', $request->get('montant_max'));
         }
 
+        // Source: "importation" (monthly file) or "application" (entered in the app). Both by default.
+        if ($request->filled('source')) {
+            $query->where('is_import', $request->get('source') === 'importation');
+        }
+
         if ($request->has('date_debut')) {
             $query->whereDate('date_paiement', '>=', $request->get('date_debut'));
         }
@@ -208,14 +217,14 @@ for ($i=0; $i < count($membres); $i++) {
             $query->whereDate('date_paiement', '<=', $request->get('date_fin'));
         }
 
-        // Sorting
-        $sortField = $request->input('sort_field', 'created_at');
-        $sortOrder = $request->input('sort_order', 'desc');
+        // Sorting. By default the most recent payment first, imported and entered rows mixed.
+        $sortField = $request->input('sort_field');
+        $sortOrder = $request->input('sort_order') === 'asc' ? 'asc' : 'desc';
 
-        if (in_array($sortField, ['id', 'reference_paiement', 'montant', 'created_at', 'statut'])) {
+        if (in_array($sortField, ['id', 'reference_paiement', 'montant', 'created_at', 'statut', 'date_paiement', 'matricule', 'is_import'])) {
             $query->orderBy($sortField, $sortOrder);
         } else {
-            $query->latest();
+            $query->orderByDesc('date_paiement')->orderByDesc('id');
         }
 
         $perPage = $request->per_page ?? 15;

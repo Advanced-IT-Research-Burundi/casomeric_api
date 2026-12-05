@@ -31,4 +31,12 @@ class Configuration extends Model
             'id' => 'integer',
         ];
     }
+
+    /** Numeric value of a parameter, or $defaut when the row is missing or not a number. */
+    public static function nombre(string $cle, float $defaut = 0.0): float
+    {
+        $valeur = static::where('cle', $cle)->value('valeur');
+
+        return is_numeric($valeur) ? (float) $valeur : $defaut;
+    }
 }

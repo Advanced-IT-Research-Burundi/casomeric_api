@@ -32,6 +32,7 @@ class Remboursement extends Model
         'date_paiement',
         'statut',
         'penalite',
+        'mois_penalises',
         'preuve_paiement',
         'is_import',
     ];
@@ -43,6 +44,8 @@ class Remboursement extends Model
      */
     protected $appends = [
         'preuve_paiement_url',
+        'reste_du',
+        'source',
     ];
 
     /**
@@ -60,6 +63,8 @@ class Remboursement extends Model
             'date_echeance' => 'date',
             'date_paiement' => 'date',
             'penalite' => 'decimal:2',
+            'mois_penalises' => 'integer',
+            'is_import' => 'boolean',
         ];
     }
 
@@ -76,5 +81,17 @@ class Remboursement extends Model
     public function getPreuvePaiementUrlAttribute(): ?string
     {
         return $this->preuve_paiement ? asset($this->preuve_paiement) : null;
+    }
+
+    /** What is still owed on this installment: planned amount + late penalty - paid. */
+    public function getResteDuAttribute(): float
+    {
+        return max(0, round((float) $this->montant_prevu + (float) $this->penalite - (float) $this->montant_paye, 2));
+    }
+
+    /** Where the payment comes from: the monthly salary-deduction file, or entered in the app. */
+    public function getSourceAttribute(): string
+    {
+        return $this->is_import ? 'importation' : 'application';
     }
 }

@@ -44,6 +44,19 @@ class Membre extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Cotisations imported before the member record existed carry only the matricule:
+        // attach them to the member as soon as it is created (or its matricule is set).
+        static::saved(function (Membre $membre) {
+            if ($membre->matricule && ($membre->wasRecentlyCreated || $membre->wasChanged('matricule'))) {
+                Cotisation::whereNull('membre_id')
+                    ->where('matricule', $membre->matricule)
+                    ->update(['membre_id' => $membre->id]);
+            }
+        });
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

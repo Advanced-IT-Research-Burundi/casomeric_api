@@ -405,7 +405,7 @@ class CreditController extends Controller
             return sendError("Vous n'avez pas accès à ce crédit.", [], Response::HTTP_FORBIDDEN);
         }
 
-        $credit->load(['membre', 'remboursements']);
+        $credit->load(['membre', 'remboursements', 'prolongations.demandeur:id,name', 'prolongations.traitePar:id,name']);
         
         $totalPaye = $credit->remboursements->sum('montant_paye');
         $totalPenalites = $credit->remboursements->sum('penalite');

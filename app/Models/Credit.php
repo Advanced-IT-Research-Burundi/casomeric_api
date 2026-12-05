@@ -88,6 +88,11 @@ class Credit extends Model
         return $this->hasMany(Remboursement::class);
     }
 
+    public function prolongations(): HasMany
+    {
+        return $this->hasMany(Prolongation::class)->latest('id');
+    }
+
     /**
      * Single source of truth for a credit's cost (simple interest, same formula as the UI):
      *   intérêt     = capital × taux × durée / (12 × 100)   (taux = % par an)

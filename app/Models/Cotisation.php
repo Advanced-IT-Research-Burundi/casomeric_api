@@ -12,6 +12,8 @@ class Cotisation extends Model
 
     protected $with = ['membre'];
 
+    protected $appends = ['source', 'membre_nom'];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -48,6 +50,7 @@ class Cotisation extends Model
             'membre_id' => 'integer',
             'montant' => 'decimal:2',
             'date_paiement' => 'date',
+            'is_import' => 'boolean',
         ];
     }
 
@@ -68,4 +71,23 @@ class Cotisation extends Model
         });
     }
 
+    /** Where the cotisation comes from: the monthly salary-deduction file, or entered in the app. */
+    public function getSourceAttribute(): string
+    {
+        return $this->is_import ? 'importation' : 'application';
+    }
+
+    /**
+     * Name to show in lists. An imported cotisation may have no member record yet:
+     * then the name and matricule from the file are used.
+     */
+    public function getMembreNomAttribute(): ?string
+    {
+        $membre = $this->relationLoaded('membre') ? $this->membre : null;
+        $nom = $membre
+            ? trim(($membre->nom ?? '').' '.($membre->prenom ?? ''))
+            : trim(($this->nom ?? '').' '.($this->prenom ?? ''));
+
+        return $nom !== '' ? $nom : null;
+    }
 }

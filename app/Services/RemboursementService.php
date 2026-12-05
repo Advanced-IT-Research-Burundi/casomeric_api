@@ -18,7 +18,8 @@ use Illuminate\Validation\ValidationException;
  * the monthly import) goes through here, so the schedule, the amount
  * still owed and the credit status always stay in step:
  *
- *  - the money pays the unpaid installments, oldest first;
+ *  - the money pays the unpaid installments, oldest first; what is due on an
+ *    installment includes its late penalty (PenaliteService);
  *  - an installment becomes "paye" only when fully paid (partial stays open);
  *  - money left over when there is no installment left (imported credits
  *    with no schedule) is kept as a paid line "hors échéancier";
@@ -53,11 +54,14 @@ class RemboursementService
                 ->orderBy('numero_echeance')
                 ->get();
 
+            // Paid from the salary-deduction file: the installments it pays are marked as imported.
+            $depuisImport = !empty($ligneExtra['is_import']);
+
             foreach ($echeances as $echeance) {
                 if ($reste <= 0) {
                     break;
                 }
-                $reste -= $this->appliquer($echeance, $reste, $date, $preuve);
+                $reste -= $this->appliquer($echeance, $reste, $date, $preuve, $depuisImport);
             }
 
             // No installment left to pay (credit without schedule): keep a paid line.
@@ -131,16 +135,19 @@ class RemboursementService
         return 'uploads/preuves_paiements/'.$nom;
     }
 
-    /** What is still due on one installment. */
+    /** What is still due on one installment: planned amount + late penalty - already paid. */
     public function resteDu(Remboursement $echeance): float
     {
-        return max(0, (float) $echeance->montant_prevu - (float) ($echeance->montant_paye ?? 0));
+        return max(0, round(
+            (float) $echeance->montant_prevu + (float) ($echeance->penalite ?? 0) - (float) ($echeance->montant_paye ?? 0),
+            2
+        ));
     }
 
     /**
      * Put up to $disponible on one installment. Returns the amount used.
      */
-    private function appliquer(Remboursement $echeance, float $disponible, Carbon $date, ?string $preuve): float
+    private function appliquer(Remboursement $echeance, float $disponible, Carbon $date, ?string $preuve, bool $depuisImport = false): float
     {
         $du = $this->resteDu($echeance);
         $verse = min($du, $disponible);
@@ -149,6 +156,9 @@ class RemboursementService
         $echeance->date_paiement = $date->toDateString();
         if ($preuve) {
             $echeance->preuve_paiement = $preuve;
+        }
+        if ($depuisImport) {
+            $echeance->is_import = true;
         }
         // Fully paid only when nothing is left; otherwise it keeps "prevu" / "en_retard".
         if ($verse >= $du - 0.009) {

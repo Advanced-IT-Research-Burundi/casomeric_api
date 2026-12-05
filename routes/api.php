@@ -8,6 +8,7 @@ use App\Http\Controllers\CreditController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ImportationController;
 use App\Http\Controllers\MembreController;
+use App\Http\Controllers\ProlongationController;
 use App\Http\Controllers\RapportController;
 use App\Http\Controllers\RemboursementController;
 use App\Http\Controllers\TransactionController;
@@ -66,6 +67,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post("/credits/approuve/{id}", [CreditController::class, 'approuveCredit']);
     Route::post("/credits/rejete/{id}", [CreditController::class, 'refuserCredit']);
     Route::post("/credits/{id}/payer", [CreditController::class, 'payer']);
+    // Prolongation d'un crédit : demandée par le membre (ou le personnel), décidée par admin / responsable
+    Route::get('credits/{credit}/prolongations', [ProlongationController::class, 'index']);
+    Route::post('credits/{credit}/prolongations', [ProlongationController::class, 'store']);
+    Route::get('prolongations/en-attente', [ProlongationController::class, 'enAttente']);
+    Route::post('prolongations/{prolongation}/approuver', [ProlongationController::class, 'approuver']);
+    Route::post('prolongations/{prolongation}/rejeter', [ProlongationController::class, 'rejeter']);
     Route::post('assistances/approuve/{id}', [AssistanceController::class, 'approuve']);
     Route::post('assistances/rejete/{id}', [AssistanceController::class, 'refuser']);
     Route::post('assistances/{id}/verser', [AssistanceController::class, 'verser']);
@@ -91,6 +98,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('cotisations', CotisationController::class);
         Route::apiResource('remboursements', RemboursementController::class);
         Route::post('remboursements/{remboursement}/approve', [RemboursementController::class, 'approve']);
+        Route::post('remboursements/{remboursement}/penalite', [RemboursementController::class, 'modifierPenalite']);
         Route::apiResource('transactions', TransactionController::class);
         Route::prefix('rapports')->group(function () {
             Route::get('credits', [RapportController::class, 'getCreditReport']);
